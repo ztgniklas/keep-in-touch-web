@@ -1,0 +1,61 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "useDefineForClassFields": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "skipLibCheck": true,
+
+    /* Bundler mode */
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": false,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "jsx": "react-jsx",
+
+    /* Path mapping */
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+
+    /* Linting */
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedSideEffectImports": true
+  },
+  "include": [
+    "src/vite-env.d.ts",
+    "src/App.tsx",
+    "src/main.tsx",
+    "src/components/ui/button.tsx",
+    "src/components/ui/card.tsx",
+    "src/components/ui/input.tsx",
+    "src/components/ui/badge.tsx",
+    "src/components/ui/separator.tsx",
+    "src/components/ui/sheet.tsx",
+    "src/components/ui/loading-spinner.tsx",
+    "src/components/ui/collapsible.tsx",
+    "src/components/ui/toaster.tsx",
+    "src/components/ui/toast.tsx",
+    "src/components/layout/AppShell.tsx",
+    "src/components/layout/Navigation.tsx",
+    "src/components/layout/MobileNavigation.tsx",
+    "src/components/integration/AppIntegration.tsx",
+    "src/components/onboarding/OnboardingFlow.tsx",
+    "src/components/help/HelpCenter.tsx",
+    "src/components/responsive/ResponsiveEnhancements.tsx",
+    "src/components/error/ErrorBoundary.tsx",
+    "src/components/accessibility/SkipLink.tsx",
+    "src/components/index.ts",
+    "src/pages/Dashboard.tsx",
+    "src/pages/ContactsSimple.tsx",
+    "src/pages/RemindersSimple.tsx",
+    "src/pages/SettingsSimple.tsx",
+    "src/lib/utils.ts",
+    "src/types/models.ts"
+  ]
+}
