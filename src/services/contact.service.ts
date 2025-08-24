@@ -59,7 +59,7 @@ export class ContactService implements IContactService {
         // Refetch contact with groups to get updated data
         const updatedContact = await this.contactRepository.findById(contact.id);
         if (updatedContact) {
-          await this.cacheService.set(`contact:${contact.id}`, updatedContact);
+          await this.cacheService.cacheContact(updatedContact);
           return {
             success: true,
             message: 'Contact created successfully',
@@ -69,7 +69,7 @@ export class ContactService implements IContactService {
       }
 
       // Cache the contact
-      await this.cacheService.set(`contact:${contact.id}`, contact);
+      await this.cacheService.cacheContact(contact);
 
       return {
         success: true,
@@ -157,7 +157,7 @@ export class ContactService implements IContactService {
         // Refetch contact with updated groups
         const finalContact = await this.contactRepository.findById(id);
         if (finalContact) {
-          await this.cacheService.set(`contact:${id}`, finalContact);
+          await this.cacheService.cacheContact(finalContact);
           return {
             success: true,
             message: 'Contact updated successfully',
@@ -167,7 +167,7 @@ export class ContactService implements IContactService {
       }
 
       // Update cache
-      await this.cacheService.set(`contact:${id}`, updatedContact);
+      await this.cacheService.cacheContact(updatedContact);
 
       return {
         success: true,
@@ -199,7 +199,7 @@ export class ContactService implements IContactService {
       await this.contactRepository.delete(id);
 
       // Remove from cache
-      await this.cacheService.remove(`contact:${id}`);
+      await this.cacheService.removeCachedContact(id);
 
       return {
         success: true,
@@ -219,7 +219,7 @@ export class ContactService implements IContactService {
   async getContact(id: string): Promise<ApiResponse<Contact>> {
     try {
       // Try to get from cache first
-      const cachedContact = await this.cacheService.get<Contact>(`contact:${id}`);
+      const cachedContact = await this.cacheService.getCachedContact(id);
       if (cachedContact) {
         return {
           success: true,
@@ -239,7 +239,7 @@ export class ContactService implements IContactService {
       }
 
       // Cache the contact
-      await this.cacheService.set(`contact:${id}`, contact);
+      await this.cacheService.cacheContact(contact);
 
       return {
         success: true,
@@ -351,7 +351,7 @@ export class ContactService implements IContactService {
       const updatedContact = await this.contactRepository.updateLastContactDate(id, date);
       
       // Update cache
-      await this.cacheService.set(`contact:${id}`, updatedContact);
+      await this.cacheService.cacheContact(updatedContact);
 
       return {
         success: true,

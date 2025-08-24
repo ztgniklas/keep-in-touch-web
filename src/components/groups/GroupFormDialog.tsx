@@ -36,7 +36,7 @@ const groupFormSchema = z.object({
     .min(1, 'Group name is required')
     .max(50, 'Group name must be less than 50 characters'),
   color: z.string().regex(/^#[0-9A-F]{6}$/i, 'Color must be a valid hex color'),
-  defaultReminderFrequency: z.nativeEnum(ReminderFrequency).optional(),
+  defaultReminderFrequency: z.union([z.nativeEnum(ReminderFrequency), z.literal('none')]).optional(),
 });
 
 type GroupFormData = z.infer<typeof groupFormSchema>;
@@ -78,7 +78,7 @@ export const GroupFormDialog: React.FC<GroupFormDialogProps> = ({
     defaultValues: {
       name: '',
       color: '#3B82F6',
-      defaultReminderFrequency: undefined,
+      defaultReminderFrequency: 'none',
     },
   });
 
@@ -87,13 +87,13 @@ export const GroupFormDialog: React.FC<GroupFormDialogProps> = ({
       form.reset({
         name: group.name,
         color: group.color,
-        defaultReminderFrequency: group.defaultReminderFrequency as ReminderFrequency || undefined,
+        defaultReminderFrequency: group.defaultReminderFrequency as ReminderFrequency || 'none',
       });
     } else {
       form.reset({
         name: '',
         color: '#3B82F6',
-        defaultReminderFrequency: undefined,
+        defaultReminderFrequency: 'none',
       });
     }
   }, [group, form]);
@@ -106,7 +106,7 @@ export const GroupFormDialog: React.FC<GroupFormDialogProps> = ({
       const groupData = {
         name: data.name,
         color: data.color,
-        defaultReminderFrequency: data.defaultReminderFrequency,
+        defaultReminderFrequency: data.defaultReminderFrequency === 'none' ? undefined : data.defaultReminderFrequency,
       };
 
       let response;
@@ -225,7 +225,7 @@ export const GroupFormDialog: React.FC<GroupFormDialogProps> = ({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      <SelectItem value="">None</SelectItem>
+                      <SelectItem value="none">None</SelectItem>
                       <SelectItem value={ReminderFrequency.DAILY}>Daily</SelectItem>
                       <SelectItem value={ReminderFrequency.WEEKLY}>Weekly</SelectItem>
                       <SelectItem value={ReminderFrequency.BIWEEKLY}>Bi-weekly</SelectItem>

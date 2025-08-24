@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { OnboardingFlow } from '@/components/onboarding/OnboardingFlow';
 import { ErrorBoundary } from '@/components/error/ErrorBoundary';
 import { ResponsiveEnhancements } from '@/components/responsive/ResponsiveEnhancements';
+import { initDB } from '@/database/indexeddb';
 
 interface AppIntegrationProps {
   children: React.ReactNode;
@@ -14,6 +15,10 @@ export function AppIntegration({ children }: AppIntegrationProps) {
   useEffect(() => {
     const initializeApp = async () => {
       try {
+        // Initialize IndexedDB
+        await initDB();
+        console.log('Database initialized successfully');
+
         // Apply accessibility settings
         const accessibilitySettings = localStorage.getItem('accessibility-settings');
         if (accessibilitySettings) {

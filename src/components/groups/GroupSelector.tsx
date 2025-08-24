@@ -154,7 +154,7 @@ export const GroupSelector: React.FC<GroupSelectorProps> = ({
                       />
                       <span>{group.name}</span>
                       <span className="text-xs text-muted-foreground">
-                        ({group.members?.length || 0})
+                        ({group.contactCount || 0})
                       </span>
                     </div>
                     {selectedGroupIds.includes(group.id) && (

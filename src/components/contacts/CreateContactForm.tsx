@@ -45,9 +45,12 @@ export function CreateContactForm({ onSuccess, className }: CreateContactFormPro
     setError(null);
 
     try {
-      const contact = await contactService.createContact(data);
+      const response = await contactService.createContact(data);
+      if (!response.success) {
+        throw new Error(response.message);
+      }
       form.reset();
-      onSuccess?.(contact);
+      onSuccess?.(response.data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create contact');
     } finally {

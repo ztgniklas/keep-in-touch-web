@@ -19,12 +19,43 @@ vi.mock('../../database/repositories/contact.repository', () => ({
   })),
 }));
 
+vi.mock('../../database/repositories/contact-group.repository', () => ({
+  ContactGroupRepository: vi.fn().mockImplementation(() => ({
+    create: vi.fn(),
+    findById: vi.fn(),
+    findMany: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+    addContactToGroup: vi.fn(),
+    removeContactFromGroup: vi.fn(),
+    getContactGroups: vi.fn(),
+  })),
+}));
+
 vi.mock('../../database/indexeddb/cache.service', () => ({
   CacheService: vi.fn().mockImplementation(() => ({
-    get: vi.fn(),
-    set: vi.fn(),
-    remove: vi.fn(),
-    clear: vi.fn(),
+    cacheContact: vi.fn(),
+    getCachedContact: vi.fn(),
+    getCachedContacts: vi.fn(),
+    removeCachedContact: vi.fn(),
+    cacheContactGroup: vi.fn(),
+    getCachedContactGroup: vi.fn(),
+    getCachedContactGroups: vi.fn(),
+    cacheNote: vi.fn(),
+    getCachedNote: vi.fn(),
+    getCachedNotesByContact: vi.fn(),
+    cacheReminder: vi.fn(),
+    getCachedReminder: vi.fn(),
+    getCachedRemindersByStatus: vi.fn(),
+    addToSyncQueue: vi.fn(),
+    getSyncQueue: vi.fn(),
+    removeSyncQueueItem: vi.fn(),
+    incrementRetryCount: vi.fn(),
+    getPendingRecords: vi.fn(),
+    markAsSynced: vi.fn(),
+    markAsPending: vi.fn(),
+    clearCache: vi.fn(),
+    isOnline: vi.fn(),
   })),
 }));
 
@@ -35,6 +66,7 @@ vi.mock('uuid', () => ({
 describe('ContactService', () => {
   let contactService: any;
   let mockContactRepository: any;
+  let mockContactGroupRepository: any;
   let mockCacheService: any;
 
   const mockContact: Contact = {
@@ -52,16 +84,19 @@ describe('ContactService', () => {
     vi.clearAllMocks();
     
     const { ContactRepository } = await import('../../database/repositories/contact.repository');
+    const { ContactGroupRepository } = await import('../../database/repositories/contact-group.repository');
     const { CacheService } = await import('../../database/indexeddb/cache.service');
     const { ContactService } = await import('../contact.service');
     
     mockContactRepository = new (ContactRepository as any)();
+    mockContactGroupRepository = new (ContactGroupRepository as any)();
     mockCacheService = new (CacheService as any)();
     
     contactService = new ContactService();
     
     // Access private properties for testing
     (contactService as any).contactRepository = mockContactRepository;
+    (contactService as any).contactGroupRepository = mockContactGroupRepository;
     (contactService as any).cacheService = mockCacheService;
   });
 
@@ -75,7 +110,7 @@ describe('ContactService', () => {
       };
 
       (mockContactRepository.create as Mock).mockResolvedValue(mockContact);
-      (mockCacheService.set as Mock).mockResolvedValue(undefined);
+      (mockCacheService.cacheContact as Mock).mockResolvedValue(undefined);
 
       const result = await contactService.createContact(createRequest);
 
@@ -90,7 +125,7 @@ describe('ContactService', () => {
         reminderFrequency: ReminderFrequency.WEEKLY,
         lastContactDate: null,
       });
-      expect(mockCacheService.set).toHaveBeenCalledWith('contact:test-uuid-123', mockContact);
+      expect(mockCacheService.cacheContact).toHaveBeenCalledWith(mockContact);
     });
 
     it('should fail when name is empty', async () => {
@@ -126,7 +161,7 @@ describe('ContactService', () => {
       };
 
       (mockContactRepository.create as Mock).mockResolvedValue(mockContact);
-      (mockCacheService.set as Mock).mockResolvedValue(undefined);
+      (mockCacheService.cacheContact as Mock).mockResolvedValue(undefined);
 
       await contactService.createContact(createRequest);
 
@@ -152,7 +187,7 @@ describe('ContactService', () => {
 
       (mockContactRepository.findById as Mock).mockResolvedValue(mockContact);
       (mockContactRepository.update as Mock).mockResolvedValue(updatedContact);
-      (mockCacheService.set as Mock).mockResolvedValue(undefined);
+      (mockCacheService.cacheContact as Mock).mockResolvedValue(undefined);
 
       const result = await contactService.updateContact('test-uuid-123', updateRequest);
 
@@ -163,7 +198,7 @@ describe('ContactService', () => {
         name: 'Jane Doe',
         email: 'jane@example.com',
       });
-      expect(mockCacheService.set).toHaveBeenCalledWith('contact:test-uuid-123', updatedContact);
+      expect(mockCacheService.cacheContact).toHaveBeenCalledWith(updatedContact);
     });
 
     it('should fail when contact does not exist', async () => {
@@ -201,14 +236,14 @@ describe('ContactService', () => {
     it('should delete a contact successfully', async () => {
       (mockContactRepository.findById as Mock).mockResolvedValue(mockContact);
       (mockContactRepository.delete as Mock).mockResolvedValue(undefined);
-      (mockCacheService.remove as Mock).mockResolvedValue(undefined);
+      (mockCacheService.removeCachedContact as Mock).mockResolvedValue(undefined);
 
       const result = await contactService.deleteContact('test-uuid-123');
 
       expect(result.success).toBe(true);
       expect(result.message).toBe('Contact deleted successfully');
       expect(mockContactRepository.delete).toHaveBeenCalledWith('test-uuid-123');
-      expect(mockCacheService.remove).toHaveBeenCalledWith('contact:test-uuid-123');
+      expect(mockCacheService.removeCachedContact).toHaveBeenCalledWith('test-uuid-123');
     });
 
     it('should fail when contact does not exist', async () => {
@@ -234,21 +269,21 @@ describe('ContactService', () => {
 
   describe('getContact', () => {
     it('should get contact from cache if available', async () => {
-      (mockCacheService.get as Mock).mockResolvedValue(mockContact);
+      (mockCacheService.getCachedContact as Mock).mockResolvedValue(mockContact);
 
       const result = await contactService.getContact('test-uuid-123');
 
       expect(result.success).toBe(true);
       expect(result.data).toEqual(mockContact);
       expect(result.message).toBe('Contact retrieved successfully');
-      expect(mockCacheService.get).toHaveBeenCalledWith('contact:test-uuid-123');
+      expect(mockCacheService.getCachedContact).toHaveBeenCalledWith('test-uuid-123');
       expect(mockContactRepository.findById).not.toHaveBeenCalled();
     });
 
     it('should get contact from database if not in cache', async () => {
-      (mockCacheService.get as Mock).mockResolvedValue(null);
+      (mockCacheService.getCachedContact as Mock).mockResolvedValue(null);
       (mockContactRepository.findById as Mock).mockResolvedValue(mockContact);
-      (mockCacheService.set as Mock).mockResolvedValue(undefined);
+      (mockCacheService.cacheContact as Mock).mockResolvedValue(undefined);
 
       const result = await contactService.getContact('test-uuid-123');
 
@@ -256,11 +291,11 @@ describe('ContactService', () => {
       expect(result.data).toEqual(mockContact);
       expect(result.message).toBe('Contact retrieved successfully');
       expect(mockContactRepository.findById).toHaveBeenCalledWith('test-uuid-123');
-      expect(mockCacheService.set).toHaveBeenCalledWith('contact:test-uuid-123', mockContact);
+      expect(mockCacheService.cacheContact).toHaveBeenCalledWith(mockContact);
     });
 
     it('should fail when contact does not exist', async () => {
-      (mockCacheService.get as Mock).mockResolvedValue(null);
+      (mockCacheService.getCachedContact as Mock).mockResolvedValue(null);
       (mockContactRepository.findById as Mock).mockResolvedValue(null);
 
       const result = await contactService.getContact('nonexistent-id');
@@ -270,7 +305,7 @@ describe('ContactService', () => {
     });
 
     it('should handle repository errors', async () => {
-      (mockCacheService.get as Mock).mockResolvedValue(null);
+      (mockCacheService.getCachedContact as Mock).mockResolvedValue(null);
       (mockContactRepository.findById as Mock).mockRejectedValue(new Error('Database error'));
 
       const result = await contactService.getContact('test-uuid-123');
@@ -388,7 +423,7 @@ describe('ContactService', () => {
       const updatedContact = { ...mockContact, lastContactDate: testDate };
 
       (mockContactRepository.updateLastContactDate as Mock).mockResolvedValue(updatedContact);
-      (mockCacheService.set as Mock).mockResolvedValue(undefined);
+      (mockCacheService.cacheContact as Mock).mockResolvedValue(undefined);
 
       const result = await contactService.updateLastContactDate('test-uuid-123', testDate);
 
@@ -396,14 +431,14 @@ describe('ContactService', () => {
       expect(result.data).toEqual(updatedContact);
       expect(result.message).toBe('Last contact date updated successfully');
       expect(mockContactRepository.updateLastContactDate).toHaveBeenCalledWith('test-uuid-123', testDate);
-      expect(mockCacheService.set).toHaveBeenCalledWith('contact:test-uuid-123', updatedContact);
+      expect(mockCacheService.cacheContact).toHaveBeenCalledWith(updatedContact);
     });
 
     it('should use current date when no date provided', async () => {
       const updatedContact = { ...mockContact, lastContactDate: new Date() };
 
       (mockContactRepository.updateLastContactDate as Mock).mockResolvedValue(updatedContact);
-      (mockCacheService.set as Mock).mockResolvedValue(undefined);
+      (mockCacheService.cacheContact as Mock).mockResolvedValue(undefined);
 
       const result = await contactService.updateLastContactDate('test-uuid-123');
 

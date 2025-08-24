@@ -28,6 +28,9 @@ export class CacheService {
     const db = await this.getDatabase();
     const cachedContact = {
       ...contact,
+      email: contact.email || undefined,
+      phone: contact.phone || undefined,
+      reminderFrequency: contact.reminderFrequency || undefined,
       createdAt: contact.createdAt.toISOString(),
       updatedAt: contact.updatedAt.toISOString(),
       lastContactDate: contact.lastContactDate?.toISOString(),
@@ -72,6 +75,7 @@ export class CacheService {
     const db = await this.getDatabase();
     const cachedGroup = {
       ...group,
+      defaultReminderFrequency: group.defaultReminderFrequency || undefined,
       createdAt: group.createdAt.toISOString(),
       updatedAt: group.updatedAt.toISOString(),
       syncStatus: group.syncStatus || 'synced' as SyncStatus,

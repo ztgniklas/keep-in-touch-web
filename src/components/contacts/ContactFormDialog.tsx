@@ -36,17 +36,21 @@ export function ContactFormDialog({
     setError(null);
 
     try {
-      let result: Contact;
+      let response;
 
       if (mode === 'create') {
-        result = await contactService.createContact(data as CreateContactFormData);
+        response = await contactService.createContact(data as CreateContactFormData);
       } else if (mode === 'edit' && contact) {
-        result = await contactService.updateContact(contact.id, data as UpdateContactFormData);
+        response = await contactService.updateContact(contact.id, data as UpdateContactFormData);
       } else {
         throw new Error('Invalid form mode or missing contact data');
       }
 
-      onSuccess?.(result);
+      if (!response.success) {
+        throw new Error(response.message);
+      }
+
+      onSuccess?.(response.data);
       onOpenChange(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An unexpected error occurred');
