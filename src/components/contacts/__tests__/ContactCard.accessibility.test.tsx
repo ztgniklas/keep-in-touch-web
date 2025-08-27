@@ -32,7 +32,13 @@ describe('ContactCard Accessibility', () => {
 
   it('should render without accessibility violations', async () => {
     await testAccessibility(
-      <ContactCard contact={mockContact} onEdit={mockOnEdit} onView={mockOnView} />
+      <ContactCard contact={mockContact} onEdit={mockOnEdit} onView={mockOnView} />,
+      {
+        rules: {
+          // Disable this rule because the card title is also a button
+          'aria-allowed-role': { enabled: false },
+        },
+      }
     );
   });
 

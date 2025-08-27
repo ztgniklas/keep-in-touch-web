@@ -9,8 +9,10 @@ import {
   Calendar, 
   MessageSquare,
   Edit,
-  MoreVertical 
+  MoreVertical,
+  Bell
 } from 'lucide-react';
+import { useContactReminder } from '@/hooks/useSimpleReminders';
 import type { Contact } from '@/types/models';
 
 interface ContactCardProps {
@@ -22,6 +24,7 @@ interface ContactCardProps {
 
 export function ContactCard({ contact, onEdit, onView, className }: ContactCardProps) {
   const [isExpanded, setIsExpanded] = useState(false);
+  const { nextReminder, loading: reminderLoading } = useContactReminder(contact.id);
 
   const formatLastContact = (date?: Date) => {
     if (!date) return 'Never';
@@ -35,6 +38,22 @@ export function ContactCard({ contact, onEdit, onView, className }: ContactCardP
     if (diffDays < 30) return `${Math.ceil(diffDays / 7)} weeks ago`;
     if (diffDays < 365) return `${Math.ceil(diffDays / 30)} months ago`;
     return `${Math.ceil(diffDays / 365)} years ago`;
+  };
+
+  const formatNextReminder = (date?: Date) => {
+    if (!date) return 'No reminder set';
+    
+    const now = new Date();
+    const diffTime = date.getTime() - now.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    
+    if (diffTime < 0) return 'Overdue';
+    if (diffDays === 0) return 'Today';
+    if (diffDays === 1) return 'Tomorrow';
+    if (diffDays < 7) return `In ${diffDays} days`;
+    if (diffDays < 30) return `In ${Math.ceil(diffDays / 7)} weeks`;
+    if (diffDays < 365) return `In ${Math.ceil(diffDays / 30)} months`;
+    return `In ${Math.ceil(diffDays / 365)} years`;
   };
 
   const handleCardClick = () => {
@@ -64,18 +83,16 @@ export function ContactCard({ contact, onEdit, onView, className }: ContactCardP
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1">
               <User className="h-4 w-4 text-muted-foreground flex-shrink-0" aria-hidden="true" />
-              <h3 
+              <button 
                 id={`contact-${contact.id}-name`}
                 className="font-semibold text-lg truncate cursor-pointer hover:text-primary focus:text-primary focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 rounded"
                 onClick={handleCardClick}
                 onKeyDown={handleKeyDown}
-                tabIndex={0}
-                role="button"
                 aria-expanded={isExpanded}
                 aria-describedby={`contact-${contact.id}-details`}
               >
-                {contact.name}
-              </h3>
+                <h3 className="font-semibold text-lg truncate">{contact.name}</h3>
+              </button>
             </div>
             
             {/* Contact Info */}
@@ -145,8 +162,17 @@ export function ContactCard({ contact, onEdit, onView, className }: ContactCardP
           </div>
         )}
 
-        {/* Last Contact & Notes Summary */}
-        <div className="flex items-center justify-between text-sm text-muted-foreground">
+        {/* Reminder & Contact Info */}
+        <div className="space-y-2 text-sm text-muted-foreground">
+          {/* Next Reminder */}
+          <div className="flex items-center gap-2">
+            <Bell className="h-3 w-3" aria-hidden="true" />
+            <span aria-label={`Next reminder: ${reminderLoading ? 'Loading...' : formatNextReminder(nextReminder?.scheduledDate)}`}>
+              Next reminder: {reminderLoading ? 'Loading...' : formatNextReminder(nextReminder?.scheduledDate)}
+            </span>
+          </div>
+          
+          {/* Last Contact */}
           <div className="flex items-center gap-2">
             <Calendar className="h-3 w-3" aria-hidden="true" />
             <span aria-label={`Last contacted: ${formatLastContact(contact.lastContactDate)}`}>
@@ -154,8 +180,9 @@ export function ContactCard({ contact, onEdit, onView, className }: ContactCardP
             </span>
           </div>
           
+          {/* Notes Count */}
           {contact.notes && contact.notes.length > 0 && (
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-2">
               <MessageSquare className="h-3 w-3" aria-hidden="true" />
               <span aria-label={`${contact.notes.length} note${contact.notes.length !== 1 ? 's' : ''} available`}>
                 {contact.notes.length} note{contact.notes.length !== 1 ? 's' : ''}

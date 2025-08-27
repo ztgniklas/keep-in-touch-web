@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCreateContact, useUpdateContact } from '@/hooks/useContacts';
 import {
   Dialog,
   DialogContent,
@@ -9,9 +9,6 @@ import {
 import { ContactForm } from './ContactForm';
 import type { Contact } from '@/types/models';
 import type { CreateContactFormData, UpdateContactFormData } from '@/types/forms';
-import { ContactService } from '@/services/contact.service';
-
-const contactService = new ContactService();
 
 interface ContactFormDialogProps {
   open: boolean;
@@ -28,41 +25,39 @@ export function ContactFormDialog({
   contact,
   onSuccess,
 }: ContactFormDialogProps) {
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const createContactMutation = useCreateContact();
+  const updateContactMutation = useUpdateContact();
 
   const handleSubmit = async (data: CreateContactFormData | UpdateContactFormData) => {
-    setIsLoading(true);
-    setError(null);
-
-    try {
-      let response;
-
-      if (mode === 'create') {
-        response = await contactService.createContact(data as CreateContactFormData);
-      } else if (mode === 'edit' && contact) {
-        response = await contactService.updateContact(contact.id, data as UpdateContactFormData);
-      } else {
-        throw new Error('Invalid form mode or missing contact data');
-      }
-
-      if (!response.success) {
-        throw new Error(response.message);
-      }
-
-      onSuccess?.(response.data);
-      onOpenChange(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'An unexpected error occurred');
-    } finally {
-      setIsLoading(false);
+    if (mode === 'create') {
+      createContactMutation.mutate(data as CreateContactFormData, {
+        onSuccess: (response) => {
+          if (response.success) {
+            onSuccess?.(response.data);
+            onOpenChange(false);
+          }
+        },
+      });
+    } else if (mode === 'edit' && contact) {
+      updateContactMutation.mutate({ id: contact.id, updates: data as UpdateContactFormData }, {
+        onSuccess: (response) => {
+          if (response.success) {
+            onSuccess?.(response.data);
+            onOpenChange(false);
+          }
+        },
+      });
+    } else {
+      console.error('Invalid form mode or missing contact data');
     }
   };
 
   const handleCancel = () => {
-    setError(null);
     onOpenChange(false);
   };
+
+  const isLoading = createContactMutation.isPending || updateContactMutation.isPending;
+  const error = createContactMutation.error || updateContactMutation.error;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -80,7 +75,7 @@ export function ContactFormDialog({
 
         {error && (
           <div className="rounded-md bg-destructive/15 p-3 text-sm text-destructive">
-            {error}
+            {error.message}
           </div>
         )}
 

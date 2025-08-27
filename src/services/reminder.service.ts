@@ -292,6 +292,13 @@ export class ReminderService {
   }
 
   /**
+   * Get the next reminder for a specific contact
+   */
+  async getNextReminderForContact(contactId: string): Promise<Reminder | null> {
+    return this.reminderRepository.findNextReminderForContact(contactId);
+  }
+
+  /**
    * Update reminder status and handle automatic rescheduling
    */
   async updateReminderStatus(

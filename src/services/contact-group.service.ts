@@ -1,7 +1,8 @@
 import { v4 as uuidv4 } from 'uuid';
 import { ContactGroupRepository } from '../database/repositories/contact-group.repository';
 import { CacheService } from '../database/indexeddb/cache.service';
-import type { ContactGroup } from '../../generated/prisma';
+import type { ContactGroup as PrismaContactGroup } from '../../generated/prisma';
+import type { ContactGroup, ReminderFrequency } from '../types/models';
 import type {
   CreateContactGroupRequest,
   UpdateContactGroupRequest,
@@ -16,6 +17,14 @@ export class ContactGroupService implements IContactGroupService {
   constructor() {
     this.contactGroupRepository = new ContactGroupRepository();
     this.cacheService = new CacheService();
+  }
+
+  private convertPrismaContactGroupToModel(prismaGroup: PrismaContactGroup): ContactGroup {
+    return {
+      ...prismaGroup,
+      defaultReminderFrequency: prismaGroup.defaultReminderFrequency as ReminderFrequency | undefined,
+      contactCount: (prismaGroup as any).contactCount || 0,
+    };
   }
 
   async createGroup(groupData: CreateContactGroupRequest): Promise<ApiResponse<ContactGroup>> {
@@ -55,7 +64,7 @@ export class ContactGroupService implements IContactGroupService {
       return {
         success: true,
         message: 'Group created successfully',
-        data: group,
+        data: this.convertPrismaContactGroupToModel(group),
       };
     } catch (error) {
       console.error('Error creating group:', error);
@@ -118,7 +127,7 @@ export class ContactGroupService implements IContactGroupService {
       return {
         success: true,
         message: 'Group updated successfully',
-        data: updatedGroup,
+        data: this.convertPrismaContactGroupToModel(updatedGroup),
       };
     } catch (error) {
       console.error('Error updating group:', error);
@@ -173,7 +182,7 @@ export class ContactGroupService implements IContactGroupService {
         return {
           success: true,
           message: 'Group retrieved successfully',
-          data: cachedGroup,
+          data: this.convertPrismaContactGroupToModel(cachedGroup),
         };
       }
 
@@ -193,7 +202,7 @@ export class ContactGroupService implements IContactGroupService {
       return {
         success: true,
         message: 'Group retrieved successfully',
-        data: group,
+        data: this.convertPrismaContactGroupToModel(group),
       };
     } catch (error) {
       console.error('Error getting group:', error);
@@ -219,7 +228,7 @@ export class ContactGroupService implements IContactGroupService {
       return {
         success: true,
         message: 'Groups retrieved successfully',
-        data: groups,
+        data: groups.map(group => this.convertPrismaContactGroupToModel(group)),
       };
     } catch (error) {
       console.error('Error getting all groups:', error);
@@ -309,7 +318,7 @@ export class ContactGroupService implements IContactGroupService {
       return {
         success: true,
         message: 'Contact groups retrieved successfully',
-        data: groups,
+        data: groups.map(group => this.convertPrismaContactGroupToModel(group)),
       };
     } catch (error) {
       console.error('Error getting contact groups:', error);

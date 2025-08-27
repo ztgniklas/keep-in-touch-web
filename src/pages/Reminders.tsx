@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Plus, Settings, Bell } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
@@ -47,23 +47,30 @@ const Reminders: React.FC = () => {
 
   useEffect(() => {
     loadData();
-  }, [loadData]);
+  }, []);
 
   const loadData = useCallback(async () => {
     await executeWithErrorHandling(
       async () => {
-        const [remindersData, contactsData] = await Promise.all([
-          reminderService.getActiveReminders(),
+        const [overdueReminders, upcomingReminders, contactsResponse] = await Promise.all([
+          reminderService.getOverdueReminders(),
+          reminderService.getUpcomingReminders(7), // Get reminders for next 7 days
           contactService.getAllContacts(),
         ]);
         
-        setReminders(remindersData as (Reminder & { contact: Contact })[]);
-        setContacts(contactsData);
+        // Combine overdue and upcoming reminders, removing duplicates
+        const combinedReminders = [...overdueReminders, ...upcomingReminders];
+        const uniqueReminders = combinedReminders.filter((reminder, index, self) => 
+          index === self.findIndex(r => r.id === reminder.id)
+        );
+        
+        setReminders(uniqueReminders as (Reminder & { contact: Contact })[]);
+        setContacts(contactsResponse.data || []);
       },
       { operation: 'loadRemindersData' },
       { toastTitle: 'Loading Error' }
     );
-  });
+  }, [reminderService, contactService, executeWithErrorHandling]);
 
   const handleCreateReminder = async (data: {
     contactId: string;

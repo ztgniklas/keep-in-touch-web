@@ -2,7 +2,9 @@ import { v4 as uuidv4 } from 'uuid';
 import { ContactRepository } from '../database/repositories/contact.repository';
 import { ContactGroupRepository } from '../database/repositories/contact-group.repository';
 import { CacheService } from '../database/indexeddb/cache.service';
-import type { Contact } from '../../generated/prisma';
+import type { Contact as PrismaContact } from '../../generated/prisma';
+import type { Contact } from '../types/models';
+import { ReminderFrequency } from '../types/models';
 import type {
   CreateContactRequest,
   UpdateContactRequest,
@@ -23,6 +25,18 @@ export class ContactService implements IContactService {
     this.cacheService = new CacheService();
   }
 
+  private convertPrismaContactToModel(prismaContact: PrismaContact): Contact {
+    return {
+      ...prismaContact,
+      email: prismaContact.email || undefined,
+      phone: prismaContact.phone || undefined,
+      reminderFrequency: prismaContact.reminderFrequency as ReminderFrequency | undefined,
+      lastContactDate: prismaContact.lastContactDate || undefined,
+      groups: (prismaContact as any).groups || [],
+      notes: (prismaContact as any).notes || [],
+    };
+  }
+
   async createContact(contactData: CreateContactRequest): Promise<ApiResponse<Contact>> {
     try {
       // Validate required fields
@@ -40,7 +54,7 @@ export class ContactService implements IContactService {
         name: contactData.name.trim(),
         email: contactData.email?.trim() || null,
         phone: contactData.phone?.trim() || null,
-        reminderFrequency: contactData.reminderFrequency || null,
+        reminderFrequency: contactData.reminderFrequency || ReminderFrequency.DAILY, // Default to daily
         lastContactDate: null,
       };
 
@@ -63,7 +77,7 @@ export class ContactService implements IContactService {
           return {
             success: true,
             message: 'Contact created successfully',
-            data: updatedContact,
+            data: this.convertPrismaContactToModel(updatedContact),
           };
         }
       }
@@ -74,7 +88,7 @@ export class ContactService implements IContactService {
       return {
         success: true,
         message: 'Contact created successfully',
-        data: contact,
+        data: this.convertPrismaContactToModel(contact),
       };
     } catch (error) {
       console.error('Error creating contact:', error);
@@ -123,7 +137,7 @@ export class ContactService implements IContactService {
         updateData.lastContactDate = updates.lastContactDate;
       }
 
-      const updatedContact = await this.contactRepository.update(id, updateData);
+      await this.contactRepository.update(id, updateData);
 
       // Handle group assignments if provided
       if (updates.groupIds !== undefined) {
@@ -153,27 +167,17 @@ export class ContactService implements IContactService {
             }
           }
         }
-
-        // Refetch contact with updated groups
-        const finalContact = await this.contactRepository.findById(id);
-        if (finalContact) {
-          await this.cacheService.cacheContact(finalContact);
-          return {
-            success: true,
-            message: 'Contact updated successfully',
-            data: finalContact,
-          };
-        }
       }
 
-      // Update cache
-      await this.cacheService.cacheContact(updatedContact);
-
-      return {
-        success: true,
-        message: 'Contact updated successfully',
-        data: updatedContact,
-      };
+      const finalContact = await this.contactRepository.findById(id);
+      if (finalContact) {
+        await this.cacheService.cacheContact(finalContact);
+        return {
+          success: true,
+          message: 'Contact updated successfully',
+          data: this.convertPrismaContactToModel(finalContact),
+        };
+      }
     } catch (error) {
       console.error('Error updating contact:', error);
       return {
@@ -224,7 +228,7 @@ export class ContactService implements IContactService {
         return {
           success: true,
           message: 'Contact retrieved successfully',
-          data: cachedContact,
+          data: this.convertPrismaContactToModel(cachedContact),
         };
       }
 
@@ -244,7 +248,7 @@ export class ContactService implements IContactService {
       return {
         success: true,
         message: 'Contact retrieved successfully',
-        data: contact,
+        data: this.convertPrismaContactToModel(contact),
       };
     } catch (error) {
       console.error('Error getting contact:', error);
@@ -276,7 +280,7 @@ export class ContactService implements IContactService {
       return {
         success: true,
         message: 'Contacts retrieved successfully',
-        data: result.data,
+        data: result.data.map(contact => this.convertPrismaContactToModel(contact)),
         pagination: {
           total: result.total,
           limit: result.limit,
@@ -307,7 +311,7 @@ export class ContactService implements IContactService {
       return {
         success: true,
         message: 'Contacts retrieved successfully',
-        data: contacts,
+        data: contacts.map(contact => this.convertPrismaContactToModel(contact)),
       };
     } catch (error) {
       console.error('Error getting contacts by group:', error);
@@ -333,7 +337,7 @@ export class ContactService implements IContactService {
       return {
         success: true,
         message: 'All contacts retrieved successfully',
-        data: contacts,
+        data: contacts.map(contact => this.convertPrismaContactToModel(contact)),
       };
     } catch (error) {
       console.error('Error getting all contacts:', error);
@@ -356,7 +360,7 @@ export class ContactService implements IContactService {
       return {
         success: true,
         message: 'Last contact date updated successfully',
-        data: updatedContact,
+        data: this.convertPrismaContactToModel(updatedContact),
       };
     } catch (error) {
       console.error('Error updating last contact date:', error);

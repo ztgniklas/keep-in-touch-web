@@ -8,9 +8,9 @@ expect.extend(toHaveNoViolations);
 /**
  * Test component for accessibility violations
  */
-export async function testAccessibility(component: ReactElement) {
+export async function testAccessibility(component: ReactElement, options?: object) {
   const { container } = render(component);
-  const results = await axe(container);
+  const results = await axe(container, options as any);
   expect(results).toHaveNoViolations();
 }
 

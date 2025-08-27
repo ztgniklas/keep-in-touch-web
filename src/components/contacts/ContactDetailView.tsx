@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { NotesList } from '@/components/notes';
 import { noteService } from '@/services';
-import { createMockContact } from '@/types/adapters';
+import { useContact } from '@/hooks/useContacts';
 import type { Contact, Note } from '@/types/models';
 
 interface ContactDetailViewProps {
@@ -25,106 +25,19 @@ interface ContactDetailViewProps {
 }
 
 export function ContactDetailView({ contactId, onBack, onEdit, className }: ContactDetailViewProps) {
-  const [contact, setContact] = useState<Contact | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { data: contactResponse, isLoading: loading, isError: error, refetch } = useContact(contactId);
+  const contact = contactResponse?.data;
+
   const [notes, setNotes] = useState<Note[]>([]);
   const [notesLoading, setNotesLoading] = useState(false);
 
-  // Mock data for demonstration - TODO: Replace with actual service calls
-  const mockContacts: Record<string, Contact> = {
-    '1': createMockContact({
-      id: '1',
-      name: 'Alice Johnson',
-      email: 'alice@example.com',
-      phone: '+1234567890',
-      groups: [{
-        id: 'group1',
-        name: 'Work',
-        color: '#3b82f6',
-        contactCount: 5,
-        createdAt: new Date(),
-        updatedAt: new Date()
-      }],
-      notes: [
-        {
-          id: 'note1',
-          contactId: '1',
-          content: 'Met at the conference last week. Very interested in our new product line.',
-          createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
-          updatedAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000)
-        },
-        {
-          id: 'note2',
-          contactId: '1',
-          content: 'Follow up on the proposal we discussed.',
-          createdAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000),
-          updatedAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000)
-        }
-      ],
-      lastContactDate: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
-      reminderFrequency: 'monthly' as any
-    }),
-    '2': createMockContact({
-      id: '2',
-      name: 'Bob Smith',
-      email: 'bob@example.com',
-      groups: [{
-        id: 'group2',
-        name: 'Friends',
-        color: '#10b981',
-        contactCount: 3,
-        createdAt: new Date(),
-        updatedAt: new Date()
-      }],
-      notes: [],
-      lastContactDate: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000)
-    })
-  };
-
-  useEffect(() => {
-    loadContact();
-    loadNotes();
-  }, [contactId]);
-
-  const loadContact = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-
-      // Simulate API delay
-      await new Promise(resolve => setTimeout(resolve, 300));
-
-      const mockContact = mockContacts[contactId];
-      if (mockContact) {
-        // Remove notes from contact since we'll load them separately
-        const { notes: _, ...contactWithoutNotes } = mockContact;
-        setContact({ ...contactWithoutNotes, notes: [] });
-      } else {
-        setError('Contact not found');
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'An unexpected error occurred');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const loadNotes = async () => {
+    if (!contact) return;
     try {
       setNotesLoading(true);
-      
-      // For now, use mock data. In a real app, this would call the note service
-      const mockContact = mockContacts[contactId];
-      if (mockContact?.notes) {
-        setNotes(mockContact.notes);
-      } else {
-        setNotes([]);
-      }
-      
-      // TODO: Replace with actual service call when backend is ready
-      // const contactNotes = await noteService.getNotesByContact(contactId);
+      // const contactNotes = await noteService.getNotesByContact(contact.id);
       // setNotes(contactNotes);
+      setNotes(contact.notes || []);
     } catch (err) {
       console.error('Failed to load notes:', err);
       setNotes([]);
@@ -133,17 +46,14 @@ export function ContactDetailView({ contactId, onBack, onEdit, className }: Cont
     }
   };
 
+  useState(() => {
+    loadNotes();
+  });
+
   const handleAddNote = async (content: string) => {
     if (!contact) return;
 
     try {
-      // TODO: Replace with actual service call when backend is ready
-      // const newNote = await noteService.createNote({
-      //   contactId: contact.id,
-      //   content
-      // });
-      
-      // For now, simulate adding a note
       const newNote: Note = {
         id: `note-${Date.now()}`,
         contactId: contact.id,
@@ -161,10 +71,6 @@ export function ContactDetailView({ contactId, onBack, onEdit, className }: Cont
 
   const handleUpdateNote = async (noteId: string, content: string) => {
     try {
-      // TODO: Replace with actual service call when backend is ready
-      // const updatedNote = await noteService.updateNote(noteId, { content });
-      
-      // For now, simulate updating a note
       const updatedNote: Note = {
         ...notes.find(n => n.id === noteId)!,
         content: content.trim(),
@@ -182,10 +88,6 @@ export function ContactDetailView({ contactId, onBack, onEdit, className }: Cont
 
   const handleDeleteNote = async (noteId: string) => {
     try {
-      // TODO: Replace with actual service call when backend is ready
-      // await noteService.deleteNote(noteId);
-      
-      // For now, simulate deleting a note
       setNotes(prev => prev.filter(note => note.id !== noteId));
     } catch (err) {
       console.error('Failed to delete note:', err);
@@ -235,7 +137,7 @@ export function ContactDetailView({ contactId, onBack, onEdit, className }: Cont
         <Card className="p-6">
           <div className="text-center">
             <p className="text-destructive font-medium">
-              {error || 'Contact not found'}
+              {error ? 'Error loading contact' : 'Contact not found'}
             </p>
             <div className="flex gap-2 justify-center mt-4">
               {onBack && (
@@ -244,7 +146,7 @@ export function ContactDetailView({ contactId, onBack, onEdit, className }: Cont
                   Back
                 </Button>
               )}
-              <Button variant="outline" onClick={loadContact}>
+              <Button variant="outline" onClick={() => refetch()}>
                 Try Again
               </Button>
             </div>

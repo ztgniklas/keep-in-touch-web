@@ -1,9 +1,12 @@
-import { Reminder, Prisma } from '../../../generated/prisma';
-import { prisma } from '../index';
+import { Reminder } from '../../../generated/prisma';
+import { getDB } from '../indexeddb';
 import { BaseRepository, FindManyOptions, PaginatedResult, PaginationOptions } from './base.repository';
+import { v4 as uuidv4 } from 'uuid';
 
 export type CreateReminderInput = Omit<Reminder, 'id' | 'createdAt' | 'completedAt'>;
-export type UpdateReminderInput = Partial<Omit<Reminder, 'id' | 'createdAt' | 'contactId'>>;
+export type UpdateReminderInput = Partial<Omit<Reminder, 'id' | 'createdAt' | 'contactId'>> & {
+  skippedAt?: Date;
+};
 
 export type ReminderStatus = 'PENDING' | 'COMPLETED' | 'SKIPPED';
 
@@ -17,63 +20,120 @@ export interface ReminderSearchOptions {
 
 export class ReminderRepository implements BaseRepository<Reminder, CreateReminderInput, UpdateReminderInput> {
   async create(data: CreateReminderInput): Promise<Reminder> {
-    return prisma.reminder.create({
-      data,
-      include: {
-        contact: true,
-      },
-    });
+    const db = await getDB();
+    const reminder: Reminder = {
+      id: uuidv4(),
+      ...data,
+      createdAt: new Date(),
+      completedAt: null,
+    };
+    
+    await db.put('reminders', reminder);
+    return reminder;
   }
 
   async findById(id: string): Promise<Reminder | null> {
-    return prisma.reminder.findUnique({
-      where: { id },
-      include: {
-        contact: true,
-      },
-    });
+    const db = await getDB();
+    const reminder = await db.get('reminders', id);
+    return reminder || null;
   }
 
   async findMany(options: FindManyOptions = {}): Promise<Reminder[]> {
-    return prisma.reminder.findMany({
-      where: options.where,
-      orderBy: options.orderBy || { scheduledDate: 'asc' },
-      skip: options.skip,
-      take: options.take,
-      include: options.include || {
-        contact: true,
-      },
-    });
+    const db = await getDB();
+    let reminders = await db.getAll('reminders');
+    
+    // Apply where filter if provided
+    if (options.where) {
+      reminders = reminders.filter(reminder => {
+        return Object.entries(options.where!).every(([key, value]) => {
+          if (typeof value === 'object' && value !== null) {
+            if ('lt' in value) {
+              return new Date(reminder[key as keyof Reminder] as string) < new Date(value.lt);
+            }
+            if ('gte' in value) {
+              return new Date(reminder[key as keyof Reminder] as string) >= new Date(value.gte);
+            }
+            if ('lte' in value) {
+              return new Date(reminder[key as keyof Reminder] as string) <= new Date(value.lte);
+            }
+          }
+          return reminder[key as keyof Reminder] === value;
+        });
+      });
+    }
+    
+    // Apply ordering
+    if (options.orderBy) {
+      const [field, direction] = Object.entries(options.orderBy)[0];
+      reminders.sort((a, b) => {
+        const aVal = a[field as keyof Reminder];
+        const bVal = b[field as keyof Reminder];
+        if (direction === 'desc') {
+          return aVal > bVal ? -1 : aVal < bVal ? 1 : 0;
+        }
+        return aVal < bVal ? -1 : aVal > bVal ? 1 : 0;
+      });
+    }
+    
+    // Apply pagination
+    if (options.skip !== undefined || options.take !== undefined) {
+      const start = options.skip || 0;
+      const end = options.take ? start + options.take : undefined;
+      reminders = reminders.slice(start, end);
+    }
+    
+    return reminders;
   }
 
   async update(id: string, data: UpdateReminderInput): Promise<Reminder> {
-    return prisma.reminder.update({
-      where: { id },
-      data,
-      include: {
-        contact: true,
-      },
-    });
+    const db = await getDB();
+    const existingReminder = await db.get('reminders', id);
+    
+    if (!existingReminder) {
+      throw new Error(`Reminder with id ${id} not found`);
+    }
+    
+    const updatedReminder: Reminder = {
+      ...existingReminder,
+      ...data,
+    };
+    
+    await db.put('reminders', updatedReminder);
+    return updatedReminder;
   }
 
   async delete(id: string): Promise<void> {
-    await prisma.reminder.delete({
-      where: { id },
-    });
+    const db = await getDB();
+    await db.delete('reminders', id);
   }
 
-  async count(where?: Prisma.ReminderWhereInput): Promise<number> {
-    return prisma.reminder.count({ where });
+  async count(where?: Record<string, unknown>): Promise<number> {
+    const reminders = await this.findMany({ where });
+    return reminders.length;
   }
 
   async findByContactId(contactId: string, status?: ReminderStatus): Promise<Reminder[]> {
-    const where: Prisma.ReminderWhereInput = { contactId };
+    const where: Record<string, unknown> = { contactId };
     
     if (status) {
       where.status = status;
     }
 
     return this.findMany({ where });
+  }
+
+  async findNextReminderForContact(contactId: string): Promise<Reminder | null> {
+    const db = await getDB();
+    const reminders = await db.getAll('reminders');
+    
+    const pendingReminders = reminders
+      .filter(reminder => 
+        reminder.contactId === contactId && 
+        reminder.status === 'PENDING'
+      )
+      .sort((a, b) => new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime());
+    
+    return pendingReminders[0] || null;
   }
 
   async findActiveReminders(): Promise<Reminder[]> {
@@ -117,7 +177,7 @@ export class ReminderRepository implements BaseRepository<Reminder, CreateRemind
   }
 
   async search(options: ReminderSearchOptions): Promise<Reminder[]> {
-    const where: Prisma.ReminderWhereInput = {};
+    const where: Record<string, unknown> = {};
 
     if (options.contactId) {
       where.contactId = options.contactId;
@@ -153,7 +213,7 @@ export class ReminderRepository implements BaseRepository<Reminder, CreateRemind
     const { page, limit, ...searchOptions } = options;
     const skip = (page - 1) * limit;
 
-    const where: Prisma.ReminderWhereInput = {};
+    const where: Record<string, unknown> = {};
 
     if (searchOptions.contactId) {
       where.contactId = searchOptions.contactId;
@@ -225,15 +285,19 @@ export class ReminderRepository implements BaseRepository<Reminder, CreateRemind
     const cutoffDate = new Date();
     cutoffDate.setDate(cutoffDate.getDate() - olderThanDays);
 
-    const result = await prisma.reminder.deleteMany({
-      where: {
-        status: 'COMPLETED',
-        completedAt: {
-          lt: cutoffDate,
-        },
-      },
-    });
+    const db = await getDB();
+    const reminders = await db.getAll('reminders');
+    
+    const toDelete = reminders.filter(reminder => 
+      reminder.status === 'COMPLETED' && 
+      reminder.completedAt && 
+      new Date(reminder.completedAt) < cutoffDate
+    );
 
-    return result.count;
+    for (const reminder of toDelete) {
+      await db.delete('reminders', reminder.id);
+    }
+
+    return toDelete.length;
   }
 }

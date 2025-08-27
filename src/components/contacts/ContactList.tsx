@@ -17,8 +17,7 @@ import {
 } from 'lucide-react';
 import { ContactCard } from './ContactCard';
 import { GroupFilter } from '@/components/groups/GroupFilter';
-import { createMockContact } from '@/types/adapters';
-import { useAsyncOperation } from '@/hooks/useErrorHandling';
+import { useContacts } from '@/hooks/useContacts';
 import type { Contact, ContactGroup } from '@/types/models';
 import type { SearchQuery } from '@/types/api';
 
@@ -38,9 +37,7 @@ interface FilterState {
 const ITEMS_PER_PAGE = 12;
 
 export function ContactList({ onContactEdit, onContactView, className }: ContactListProps) {
-  const [contacts, setContacts] = useState<Contact[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
-  const [totalContacts, setTotalContacts] = useState(0);
   const [availableGroups, setAvailableGroups] = useState<ContactGroup[]>([]);
   const [showFilters, setShowFilters] = useState(false);
   
@@ -51,98 +48,6 @@ export function ContactList({ onContactEdit, onContactView, className }: Contact
     sortOrder: 'asc'
   });
 
-  // Error handling hook
-  const {
-    isLoading,
-    error,
-    execute: executeWithErrorHandling,
-    showSuccessToast,
-  } = useAsyncOperation({
-    showToast: true,
-    toastTitle: 'Contacts',
-  });
-
-  // Mock data for demonstration - TODO: Replace with actual service calls
-  const mockContacts: Contact[] = [
-    createMockContact({
-      id: '1',
-      name: 'Alice Johnson',
-      email: 'alice@example.com',
-      phone: '+1234567890',
-      groups: [{
-        id: 'group1',
-        name: 'Work',
-        color: '#3b82f6',
-        contactCount: 5,
-        createdAt: new Date(),
-        updatedAt: new Date()
-      }],
-      notes: [{
-        id: 'note1',
-        contactId: '1',
-        content: 'Met at the conference',
-        createdAt: new Date(),
-        updatedAt: new Date()
-      }],
-      lastContactDate: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) // 7 days ago
-    }),
-    createMockContact({
-      id: '2',
-      name: 'Bob Smith',
-      email: 'bob@example.com',
-      groups: [{
-        id: 'group2',
-        name: 'Friends',
-        color: '#10b981',
-        contactCount: 3,
-        createdAt: new Date(),
-        updatedAt: new Date()
-      }],
-      lastContactDate: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000) // 2 days ago
-    }),
-    createMockContact({
-      id: '3',
-      name: 'Carol Davis',
-      email: 'carol@example.com',
-      phone: '+0987654321',
-      groups: [{
-        id: 'group1',
-        name: 'Work',
-        color: '#3b82f6',
-        contactCount: 5,
-        createdAt: new Date(),
-        updatedAt: new Date()
-      }],
-      notes: [{
-        id: 'note2',
-        contactId: '3',
-        content: 'Discussed project collaboration',
-        createdAt: new Date(),
-        updatedAt: new Date()
-      }]
-    })
-  ];
-
-  const mockGroups: ContactGroup[] = [
-    {
-      id: 'group1',
-      name: 'Work',
-      color: '#3b82f6',
-      contactCount: 2,
-      createdAt: new Date(),
-      updatedAt: new Date()
-    },
-    {
-      id: 'group2',
-      name: 'Friends',
-      color: '#10b981',
-      contactCount: 1,
-      createdAt: new Date(),
-      updatedAt: new Date()
-    }
-  ];
-
-  // Debounced search query
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   
   useEffect(() => {
@@ -153,81 +58,19 @@ export function ContactList({ onContactEdit, onContactView, className }: Contact
     return () => clearTimeout(timer);
   }, [filters.searchQuery]);
 
-  // Load contacts when filters change
-  useEffect(() => {
-    loadContacts();
-  }, [debouncedSearchQuery, filters.selectedGroups, filters.sortBy, filters.sortOrder, currentPage]);
+  const searchQuery = useMemo<SearchQuery>(() => ({
+    page: currentPage,
+    limit: ITEMS_PER_PAGE,
+    query: debouncedSearchQuery,
+    sortBy: filters.sortBy,
+    sortOrder: filters.sortOrder,
+    groups: filters.selectedGroups,
+  }), [currentPage, debouncedSearchQuery, filters.sortBy, filters.sortOrder, filters.selectedGroups]);
 
-  // Load available groups on mount
-  useEffect(() => {
-    setAvailableGroups(mockGroups);
-  }, []);
+  const { data: contactsResponse, isLoading, isError, error } = useContacts(searchQuery);
 
-  const loadContacts = async () => {
-    await executeWithErrorHandling(
-      async () => {
-        // Simulate API delay
-        await new Promise(resolve => setTimeout(resolve, 500));
-
-        // Filter contacts based on search and filters
-        let filteredContacts = [...mockContacts];
-
-        // Apply search filter
-        if (debouncedSearchQuery) {
-          filteredContacts = filteredContacts.filter(contact =>
-            contact.name.toLowerCase().includes(debouncedSearchQuery.toLowerCase()) ||
-            contact.email?.toLowerCase().includes(debouncedSearchQuery.toLowerCase())
-          );
-        }
-
-        // Apply group filter
-        if (filters.selectedGroups.length > 0) {
-          filteredContacts = filteredContacts.filter(contact =>
-            contact.groups.some(group => filters.selectedGroups.includes(group.id))
-          );
-        }
-
-        // Apply sorting
-        filteredContacts.sort((a, b) => {
-          let aValue: any, bValue: any;
-          
-          switch (filters.sortBy) {
-            case 'name':
-              aValue = a.name;
-              bValue = b.name;
-              break;
-            case 'lastContactDate':
-              aValue = a.lastContactDate || new Date(0);
-              bValue = b.lastContactDate || new Date(0);
-              break;
-            case 'createdAt':
-              aValue = a.createdAt;
-              bValue = b.createdAt;
-              break;
-            default:
-              aValue = a.name;
-              bValue = b.name;
-          }
-
-          if (filters.sortOrder === 'desc') {
-            return aValue > bValue ? -1 : aValue < bValue ? 1 : 0;
-          } else {
-            return aValue < bValue ? -1 : aValue > bValue ? 1 : 0;
-          }
-        });
-
-        // Apply pagination
-        const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
-        const endIndex = startIndex + ITEMS_PER_PAGE;
-        const paginatedContacts = filteredContacts.slice(startIndex, endIndex);
-
-        setContacts(paginatedContacts);
-        setTotalContacts(filteredContacts.length);
-      },
-      { operation: 'loadContacts' },
-      { toastTitle: 'Loading Contacts' }
-    );
-  };
+  const contacts = contactsResponse?.data?.items ?? [];
+  const totalContacts = contactsResponse?.data?.total ?? 0;
 
   const handleSearchChange = (value: string) => {
     setFilters(prev => ({ ...prev, searchQuery: value }));
@@ -334,7 +177,7 @@ export function ContactList({ onContactEdit, onContactView, className }: Contact
               <div>
                 <h4 className="text-sm font-medium mb-2">Sort by</h4>
                 <div className="flex gap-2">
-                  {[
+                  {[ 
                     { key: 'name' as const, label: 'Name' },
                     { key: 'lastContactDate' as const, label: 'Last Contact' },
                     { key: 'createdAt' as const, label: 'Date Added' }
@@ -387,18 +230,18 @@ export function ContactList({ onContactEdit, onContactView, className }: Contact
       </div>
 
       {/* Error State */}
-      {error && (
+      {isError && (
         <ErrorDisplay
           error={error}
           title="Failed to Load Contacts"
           variant="card"
           showRetry
-          onRetry={loadContacts}
+          onRetry={() => {}}
         />
       )}
 
       {/* Empty State */}
-      {!isLoading && !error && contacts.length === 0 && (
+      {!isLoading && !isError && contacts.length === 0 && (
         <EmptyState
           title={hasFilters ? 'No contacts match your search' : 'No contacts yet'}
           description={hasFilters ? 

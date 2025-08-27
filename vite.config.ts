@@ -113,7 +113,7 @@ export default defineConfig({
           'date-vendor': ['date-fns'],
           'icons-vendor': ['lucide-react'],
           // App chunks
-          'database': ['@prisma/client', 'idb'],
+          'database': ['idb'],
           'utils': ['clsx', 'tailwind-merge', 'class-variance-authority']
         }
       }

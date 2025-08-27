@@ -6,7 +6,7 @@ import type {
   ApiResponse,
   PaginatedResponse,
 } from '../types/api';
-import type { Contact } from '../../generated/prisma';
+import type { Contact } from '../types/models';
 
 /**
  * Contact API endpoints for client-side operations

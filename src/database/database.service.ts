@@ -3,11 +3,6 @@ import {
   NoteRepository, 
   ReminderRepository 
 } from './repositories';
-
-// Create instances
-const contactRepository = new ContactRepository();
-const noteRepository = new NoteRepository();
-const reminderRepository = new ReminderRepository();
 import { cacheService } from './indexeddb/cache.service';
 import type { Contact, Note, Reminder } from '../../generated/prisma';
 
@@ -23,8 +18,16 @@ interface SyncQueueItem {
 
 export class DatabaseService {
   private isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
+  private contactRepository: ContactRepository;
+  private noteRepository: NoteRepository;
+  private reminderRepository: ReminderRepository;
 
   constructor() {
+    // Initialize repositories
+    this.contactRepository = new ContactRepository();
+    this.noteRepository = new NoteRepository();
+    this.reminderRepository = new ReminderRepository();
+
     // Listen for online/offline events (only in browser environment)
     if (typeof window !== 'undefined') {
       window.addEventListener('online', () => {
@@ -42,7 +45,7 @@ export class DatabaseService {
   async createContact(data: Omit<Contact, 'id' | 'createdAt' | 'updatedAt'>): Promise<Contact> {
     if (this.isOnline) {
       try {
-        const contact = await contactRepository.create(data);
+        const contact = await this.contactRepository.create(data);
         await cacheService.cacheContact({ ...contact, syncStatus: 'synced' });
         return contact;
       } catch {
@@ -78,7 +81,7 @@ export class DatabaseService {
 
     if (this.isOnline) {
       try {
-        const contact = await contactRepository.findById(id);
+        const contact = await this.contactRepository.findById(id);
         if (contact) {
           await cacheService.cacheContact({ ...contact, syncStatus: 'synced' });
         }
@@ -95,7 +98,7 @@ export class DatabaseService {
   async getContacts(): Promise<Contact[]> {
     if (this.isOnline) {
       try {
-        const contacts = await contactRepository.findMany();
+        const contacts = await this.contactRepository.findMany();
         // Cache all contacts
         for (const contact of contacts) {
           await cacheService.cacheContact({ ...contact, syncStatus: 'synced' });
@@ -114,7 +117,7 @@ export class DatabaseService {
   async updateContact(id: string, data: Partial<Omit<Contact, 'id' | 'createdAt' | 'updatedAt'>>): Promise<Contact> {
     if (this.isOnline) {
       try {
-        const contact = await contactRepository.update(id, data);
+        const contact = await this.contactRepository.update(id, data);
         await cacheService.cacheContact({ ...contact, syncStatus: 'synced' });
         return contact;
       } catch {
@@ -146,7 +149,7 @@ export class DatabaseService {
   async deleteContact(id: string): Promise<void> {
     if (this.isOnline) {
       try {
-        await contactRepository.delete(id);
+        await this.contactRepository.delete(id);
         await cacheService.removeCachedContact(id);
         return;
       } catch {
@@ -164,7 +167,7 @@ export class DatabaseService {
   async createNote(data: Omit<Note, 'id' | 'createdAt' | 'updatedAt'>): Promise<Note> {
     if (this.isOnline) {
       try {
-        const note = await noteRepository.create(data);
+        const note = await this.noteRepository.create(data);
         await cacheService.cacheNote({ ...note, syncStatus: 'synced' });
         return note;
       } catch {
@@ -196,7 +199,7 @@ export class DatabaseService {
     
     if (this.isOnline) {
       try {
-        const notes = await noteRepository.findByContactId(contactId);
+        const notes = await this.noteRepository.findByContactId(contactId);
         // Cache all notes
         for (const note of notes) {
           await cacheService.cacheNote({ ...note, syncStatus: 'synced' });
@@ -215,7 +218,7 @@ export class DatabaseService {
   async createReminder(data: Omit<Reminder, 'id' | 'createdAt' | 'completedAt'>): Promise<Reminder> {
     if (this.isOnline) {
       try {
-        const reminder = await reminderRepository.create(data);
+        const reminder = await this.reminderRepository.create(data);
         await cacheService.cacheReminder({ ...reminder, syncStatus: 'synced' });
         return reminder;
       } catch (error) {
@@ -244,7 +247,7 @@ export class DatabaseService {
   async getActiveReminders(): Promise<Reminder[]> {
     if (this.isOnline) {
       try {
-        const reminders = await reminderRepository.findActiveReminders();
+        const reminders = await this.reminderRepository.findActiveReminders();
         // Cache all reminders
         for (const reminder of reminders) {
           await cacheService.cacheReminder({ ...reminder, syncStatus: 'synced' });
@@ -262,7 +265,7 @@ export class DatabaseService {
   async completeReminder(id: string): Promise<Reminder> {
     if (this.isOnline) {
       try {
-        const reminder = await reminderRepository.completeReminder(id);
+        const reminder = await this.reminderRepository.completeReminder(id);
         await cacheService.cacheReminder({ ...reminder, syncStatus: 'synced' });
         return reminder;
       } catch (error) {
@@ -337,19 +340,19 @@ export class DatabaseService {
   private async syncContactItem(item: SyncQueueItem): Promise<void> {
     switch (item.operation) {
       case 'create': {
-        const newContact = await contactRepository.create(item.data);
+        const newContact = await this.contactRepository.create(item.data);
         // Update cache with real ID
         await cacheService.removeCachedContact(item.recordId);
         await cacheService.cacheContact({ ...newContact, syncStatus: 'synced' });
         break;
       }
       case 'update': {
-        const updatedContact = await contactRepository.update(item.recordId, item.data);
+        const updatedContact = await this.contactRepository.update(item.recordId, item.data);
         await cacheService.cacheContact({ ...updatedContact, syncStatus: 'synced' });
         break;
       }
       case 'delete':
-        await contactRepository.delete(item.recordId);
+        await this.contactRepository.delete(item.recordId);
         break;
     }
   }
@@ -357,17 +360,17 @@ export class DatabaseService {
   private async syncNoteItem(item: SyncQueueItem): Promise<void> {
     switch (item.operation) {
       case 'create': {
-        const newNote = await noteRepository.create(item.data);
+        const newNote = await this.noteRepository.create(item.data);
         await cacheService.cacheNote({ ...newNote, syncStatus: 'synced' });
         break;
       }
       case 'update': {
-        const updatedNote = await noteRepository.update(item.recordId, item.data);
+        const updatedNote = await this.noteRepository.update(item.recordId, item.data);
         await cacheService.cacheNote({ ...updatedNote, syncStatus: 'synced' });
         break;
       }
       case 'delete':
-        await noteRepository.delete(item.recordId);
+        await this.noteRepository.delete(item.recordId);
         break;
     }
   }
@@ -375,17 +378,17 @@ export class DatabaseService {
   private async syncReminderItem(item: SyncQueueItem): Promise<void> {
     switch (item.operation) {
       case 'create': {
-        const newReminder = await reminderRepository.create(item.data);
+        const newReminder = await this.reminderRepository.create(item.data);
         await cacheService.cacheReminder({ ...newReminder, syncStatus: 'synced' });
         break;
       }
       case 'update': {
-        const updatedReminder = await reminderRepository.update(item.recordId, item.data);
+        const updatedReminder = await this.reminderRepository.update(item.recordId, item.data);
         await cacheService.cacheReminder({ ...updatedReminder, syncStatus: 'synced' });
         break;
       }
       case 'delete':
-        await reminderRepository.delete(item.recordId);
+        await this.reminderRepository.delete(item.recordId);
         break;
     }
   }

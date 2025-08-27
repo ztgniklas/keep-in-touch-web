@@ -46,7 +46,4 @@ export * from './repositories';
 export * from './indexeddb/cache.service';
 export * from './indexeddb';
 
-// Export the main database service
-export * from './database.service';
-
 export default prisma;

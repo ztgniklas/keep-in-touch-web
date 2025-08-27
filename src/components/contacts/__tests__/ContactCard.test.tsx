@@ -58,7 +58,7 @@ describe('ContactCard', () => {
     const onEdit = vi.fn();
     render(<ContactCard contact={mockContact} onEdit={onEdit} />);
     
-    const editButton = screen.getByRole('button', { name: /edit john doe/i });
+    const editButton = screen.getByLabelText(/edit contact/i);
     fireEvent.click(editButton);
     
     expect(onEdit).toHaveBeenCalledWith(mockContact);
